@@ -1,75 +1,71 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b10">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>عين — كاميرا بتشوف</title>
-<meta name="description" content="افتح الكاميرا وشوف كل حاجة حواليها محطوط عليها بوكس واسمها. بيشتغل على الموبايل من غير أي تحميل.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0b10'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%237CF29B' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%237CF29B'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
+<meta name="theme-color" content="#0a0a0b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<title>Spotter</title>
+<meta name="description" content="Point a camera at something and it draws a box around it with its name. Runs entirely in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0b'/%3E%3Crect x='7.5' y='9.5' width='17' height='13' fill='none' stroke='%23e3b341' stroke-width='1.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<!-- ============ شاشة البداية ============ -->
 <main id="intro" class="intro">
-  <div class="intro-inner">
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 64 64" width="56" height="56"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="32" cy="32" r="6" fill="currentColor"/></svg>
+  <div class="wrap">
+    <p class="wordmark">Spotter</p>
+    <h1>Boxes and names on what the camera sees.</h1>
+    <p class="lede">Eighty everyday object types, recognised on the device. No account, no upload, no server.</p>
+
+    <div class="actions">
+      <button id="btn-start" class="btn primary" type="button">Start camera</button>
+      <button id="btn-photo-intro" class="btn quiet" type="button">Sample photo</button>
     </div>
-    <h1>عين</h1>
-    <p class="lead">افتح الكاميرا، وهتشوف كل حاجة قصادك محطوط عليها بوكس واسمها.</p>
 
-    <button id="btn-start" class="primary" type="button">افتح الكاميرا</button>
     <div id="progress" class="progress" hidden><div id="progress-bar" class="progress-bar"></div></div>
-    <button id="btn-photo-intro" class="ghost" type="button">أو جرّب بصورة جاهزة</button>
-
     <p id="note" class="note" role="status" aria-live="polite"></p>
     <p id="error" class="error" role="alert" hidden></p>
-
-    <p class="fine">كل الحساب بيحصل على جهازك. مفيش صورة بتطلع من الموبايل.</p>
   </div>
+  <p class="foot">Loads once, then runs offline.</p>
 </main>
 
-<!-- ============ شاشة الكاميرا ============ -->
 <section id="stage" class="stage" hidden>
   <video id="cam" playsinline autoplay muted></video>
   <img id="photo" alt="" hidden>
   <canvas id="overlay"></canvas>
 
-  <div class="hud hud-top">
-    <span id="count" class="chip">بيدور…</span>
-    <span id="fps" class="chip chip-dim">0</span>
+  <div class="hud top">
+    <span id="count" class="tag">Scanning</span>
   </div>
 
-  <div class="hud hud-bottom">
-    <button id="btn-switch" class="round" type="button" aria-label="بدّل الكاميرا" title="بدّل الكاميرا">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-1.5-2h-7L7 7H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M15.5 12.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z"/></svg>
-    </button>
-    <button id="btn-photo" class="round" type="button" aria-label="صورة من الجاليري" title="صورة من الجاليري">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4.5 18l5-5 3.5 3.5 2.5-2.5 4 4"/></svg>
-    </button>
-    <button id="btn-back" class="round" type="button" aria-label="رجوع للكاميرا" title="رجوع للكاميرا" hidden>
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
-    </button>
+  <div class="hud bottom">
+    <div class="controls">
+      <button id="btn-switch" class="icon" type="button" aria-label="Switch camera" title="Switch camera">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-1.6-2H8.6L7 7H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><circle cx="12" cy="12.5" r="3.4"/></svg>
+      </button>
+      <button id="btn-photo" class="icon" type="button" aria-label="Photo from library" title="Photo from library">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="1"/><path d="M3.5 16.5l4.8-4.8 3.2 3.2 2.6-2.6 6.4 6.2"/><circle cx="9" cy="9.5" r="1.2"/></svg>
+      </button>
+      <button id="btn-back" class="icon" type="button" aria-label="Back to camera" title="Back to camera" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-1.6-2H8.6L7 7H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><circle cx="12" cy="12.5" r="3.4"/></svg>
+      </button>
+    </div>
+    <span id="fps" class="rate"></span>
   </div>
 
-  <div id="stage-error" class="stage-error" hidden>
+  <div id="stage-error" class="panel" hidden>
     <p id="stage-error-text"></p>
-    <div class="row">
-      <button id="btn-retry" class="primary small" type="button">حاول تاني</button>
-      <button id="btn-photo-2" class="ghost small" type="button">صورة من الجاليري</button>
+    <div class="panel-actions">
+      <button id="btn-retry" class="btn primary small" type="button">Try again</button>
+      <button id="btn-photo-2" class="btn quiet small" type="button">Sample photo</button>
     </div>
   </div>
 </section>
 
 <input id="file" type="file" accept="image/*" hidden>
 
-<noscript><p style="padding:24px;color:#fff">الموقع ده محتاج جافاسكريبت شغال في المتصفح.</p></noscript>
+<noscript><p class="noscript">Spotter needs JavaScript enabled.</p></noscript>
 
 <script src="app.js"></script>
 </body>
