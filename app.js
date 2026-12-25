@@ -214,6 +214,7 @@
     el.cam.hidden = false;
     el.btnBack.hidden = true;
     el.btnSwitch.hidden = false;
+    el.fps.hidden = false;
 
     return navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -246,10 +247,15 @@
   /* ---------- صورة من الجاليري ---------- */
   function openPhoto(file) {
     if (!file) return;
+    openPhotoSrc(URL.createObjectURL(file), true);
+  }
+
+  function openPhotoSrc(src, revoke) {
     clearError();
     clearStageError();
     stopCamera();
     S.mode = 'photo';
+    el.fps.hidden = true;
     S.preds = [];
     showStage();
     el.cam.hidden = true;
@@ -259,9 +265,11 @@
     el.btnBack.hidden = false;
     el.count.textContent = 'بيدور…';
 
-    var url = URL.createObjectURL(file);
+    el.photo.onerror = function () {
+      stageError('الصورة مفتحتش. جرّب صورة من الجاليري.');
+    };
     el.photo.onload = function () {
-      URL.revokeObjectURL(url);
+      if (revoke) URL.revokeObjectURL(src);
       initEngine().then(async function () {
         if (!S.imgDet) S.imgDet = await makeDetector('IMAGE', MODEL_URL);
         var res = S.imgDet.detect(el.photo);
@@ -272,7 +280,7 @@
         stageError('التعرف على الصورة ماأشتغلش. جرّب تاني.');
       });
     };
-    el.photo.src = url;
+    el.photo.src = src;
   }
 
   /* ---------- اللوب ---------- */
@@ -412,7 +420,7 @@
     el.btnBack.addEventListener('click', function () { startCamera(); });
     el.btnPhoto.addEventListener('click', function () { el.file.click(); });
     el.btnPhoto2.addEventListener('click', function () { el.file.click(); });
-    el.btnPhotoIntro.addEventListener('click', function () { el.file.click(); });
+    el.btnPhotoIntro.addEventListener('click', function () { openPhotoSrc('sample.jpg'); });
     el.file.addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
       if (f) openPhoto(f);
