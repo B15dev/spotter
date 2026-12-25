@@ -16,7 +16,7 @@
   <div class="wrap">
     <p class="wordmark">Spotter</p>
     <h1>Boxes and names on what the camera sees.</h1>
-    <p class="lede">Eighty everyday object types, recognised on the device. No account, no upload, no server.</p>
+    <p class="lede">Eighty everyday object types, recognised on the device, with a colour and a distance on each. Faces are found too, and the view leans in on the eyes. No account, no upload, no server.</p>
 
     <div class="actions">
       <button id="btn-start" class="btn primary" type="button">Start camera</button>
@@ -31,9 +31,11 @@
 </main>
 
 <section id="stage" class="stage" hidden>
-  <video id="cam" playsinline autoplay muted></video>
-  <img id="photo" alt="" hidden>
-  <canvas id="overlay"></canvas>
+  <div id="frame" class="frame">
+    <video id="cam" playsinline autoplay muted></video>
+    <img id="photo" alt="" hidden>
+    <canvas id="overlay"></canvas>
+  </div>
 
   <div class="hud top">
     <span id="count" class="tag">Scanning</span>
@@ -41,6 +43,9 @@
 
   <div class="hud bottom">
     <div class="controls">
+      <button id="btn-zoom" class="icon on" type="button" aria-pressed="true" aria-label="Eye zoom" title="Eye zoom">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
+      </button>
       <button id="btn-switch" class="icon" type="button" aria-label="Switch camera" title="Switch camera">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-1.6-2H8.6L7 7H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><circle cx="12" cy="12.5" r="3.4"/></svg>
       </button>
