@@ -58,6 +58,7 @@ h1{
 
 /* ---------- stage ---------- */
 .stage{position:fixed;inset:0;background:#000;overflow:hidden}
+.frame{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
 #cam,#photo{
   position:absolute;inset:0;width:100%;height:100%;
   object-fit:cover;display:block;background:#000;
@@ -90,6 +91,7 @@ h1{
   color:#fff;display:grid;place-items:center;cursor:pointer;
 }
 .icon:active{background:rgba(0,0,0,.66)}
+.icon.on{border-color:rgba(227,179,65,.75);color:var(--accent)}
 .icon[hidden]{display:none}
 
 .panel{
