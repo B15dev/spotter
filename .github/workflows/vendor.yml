@@ -1,4 +1,4 @@
-name: Vendor runtime and model
+name: Vendor runtime and models
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch runtime and model
+      - name: Fetch runtime and models
         run: |
           set -e
           mkdir -p vendor
@@ -19,13 +19,13 @@ jobs:
           curl -fsSL -o vendor/vision_wasm_internal.js https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm/vision_wasm_internal.js
           curl -fsSL -o vendor/vision_wasm_internal.wasm https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm/vision_wasm_internal.wasm
           curl -fsSL -o vendor/efficientdet_lite0.tflite https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
+          curl -fsSL -o vendor/blaze_face_short_range.tflite https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite
           ls -l vendor
       - name: Commit
         run: |
           set -e
-          git rm -q --ignore-unmatch "vision_bundle (3).mjs" "vision_wasm_internal (3).js" vendor/keep.txt
           git config user.name "spotter"
           git config user.email "actions@users.noreply.github.com"
           git add -A vendor
-          git commit -m "Vendor detector runtime and model"
+          git diff --cached --quiet || git commit -m "Vendor detector and face models"
           git push
