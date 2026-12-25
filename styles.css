@@ -109,3 +109,6 @@ h1{margin:0;font-size:44px;line-height:1.1;letter-spacing:-1px;font-weight:800}
   background:linear-gradient(90deg,#5fe083,#8cf7a9);
   transition:width .25s ease;
 }
+
+/* عناصر مخفية: لازم تغلب أي display في القواعد فوق */
+[hidden]{display:none!important}
