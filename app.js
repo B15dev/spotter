@@ -1,43 +1,18 @@
-/* عين — كاميرا بتشوف
-   الموديل (EfficientDet-Lite0) بيشتغل جوه المتصفح على الجهاز نفسه.
-   مفيش سيرفر ومفيش رفع صور: كل الحساب محلي. */
+/* Spotter — camera object detection in the browser.
+   Everything is served from this origin: the runtime, the wasm and the model.
+   After the first load the camera path makes no network request at all. */
 (function () {
   'use strict';
 
-  var MP_VER = '1.5.0';
-  var MP_BUNDLE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER + '/vision_bundle.mjs';
-  var MP_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER + '/wasm';
-  var MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite';
+  var BUNDLE = 'vendor/vision_bundle.mjs';
+  var WASM_DIR = 'vendor';
+  var WASM_BIN = 'vendor/vision_wasm_internal.wasm';
+  var MODEL = 'vendor/efficientdet_lite0.tflite';
 
   var MIN_SCORE = 0.40;
   var MAX_BOXES = 24;
   var DETECT_EVERY_MS = 70;
-
-  var AR = {
-    person: 'شخص', bicycle: 'عجلة', car: 'عربية', motorcycle: 'موتوسيكل',
-    airplane: 'طيارة', bus: 'أتوبيس', train: 'قطر', truck: 'شاحنة', boat: 'مركب',
-    'traffic light': 'إشارة مرور', 'fire hydrant': 'حنفية حريق', 'stop sign': 'لافتة قف',
-    'parking meter': 'عداد ركن', bench: 'دكة', bird: 'طير', cat: 'قطة', dog: 'كلب',
-    horse: 'حصان', sheep: 'خروف', cow: 'بقرة', elephant: 'فيل', bear: 'دب',
-    zebra: 'حمار وحشي', giraffe: 'زرافة', backpack: 'شنطة ضهر', umbrella: 'شمسية',
-    handbag: 'شنطة يد', tie: 'كرافتة', suitcase: 'شنطة سفر', frisbee: 'طبق طاير',
-    skis: 'سكي', snowboard: 'سنوبورد', 'sports ball': 'كورة', kite: 'طايرة ورق',
-    'baseball bat': 'مضرب بيسبول', 'baseball glove': 'جوانتي بيسبول',
-    skateboard: 'سكيت بورد', surfboard: 'سرف بورد', 'tennis racket': 'مضرب تنس',
-    bottle: 'إزازة', 'wine glass': 'كوباية', cup: 'كوباية', fork: 'شوكة',
-    knife: 'سكينة', spoon: 'معلقة', bowl: 'طبق', banana: 'موزة', apple: 'تفاحة',
-    sandwich: 'ساندوتش', orange: 'برتقانة', broccoli: 'بروكلي', carrot: 'جزرة',
-    'hot dog': 'هوت دوج', pizza: 'بيتزا', donut: 'دونت', cake: 'تورتة',
-    chair: 'كرسي', couch: 'كنبة', 'potted plant': 'زرعة', bed: 'سرير',
-    'dining table': 'ترابيزة', toilet: 'تواليت', tv: 'تليفزيون', laptop: 'لابتوب',
-    mouse: 'ماوس', remote: 'ريموت', keyboard: 'كيبورد', 'cell phone': 'موبايل',
-    microwave: 'ميكروويف', oven: 'فرن', toaster: 'توستر', sink: 'حوض',
-    refrigerator: 'تلاجة', book: 'كتاب', clock: 'ساعة', vase: 'فازة',
-    scissors: 'مقص', 'teddy bear': 'دبدوب', 'hair drier': 'سيشوار',
-    toothbrush: 'فرشاية سنان'
-  };
-
-  var PALETTE = ['#7cf29b', '#63d3ff', '#ffd166', '#ff8fa3', '#c4a7ff', '#ffa94d'];
+  var ACCENT = '#e3b341';
 
   var el = {};
   ['intro', 'stage', 'cam', 'photo', 'overlay', 'count', 'fps', 'btn-start',
@@ -59,8 +34,12 @@
 
   function setProgress(pct, msg) {
     if (el.progress) {
-      if (pct === null) { el.progress.hidden = true; }
-      else { el.progress.hidden = false; el.progressBar.style.width = Math.max(2, Math.min(100, pct)) + '%'; }
+      if (pct === null) {
+        el.progress.hidden = true;
+      } else {
+        el.progress.hidden = false;
+        el.progressBar.style.width = Math.max(2, Math.min(100, pct)) + '%';
+      }
     }
     if (msg !== undefined) note(msg);
   }
@@ -75,13 +54,7 @@
   function clearStageError() { if (el.stageError) el.stageError.hidden = true; }
   function showStage() { el.intro.hidden = true; el.stage.hidden = false; }
 
-  function colorFor(cls) {
-    var h = 0;
-    for (var i = 0; i < cls.length; i++) h = (h * 31 + cls.charCodeAt(i)) >>> 0;
-    return PALETTE[h % PALETTE.length];
-  }
-
-  /* يبعت طلب لكل ملف وبيتابع نسبة التحميل (مش شرط ينجح، الفشل بيتبلع) */
+  /* stream both local files and report real progress; failures are ignored */
   function preload(urls, onProgress) {
     var sizes = new Array(urls.length);
     var done = new Array(urls.length);
@@ -113,7 +86,6 @@
           return reader.read().then(function (res) {
             if (res.done) { done[i] = sizes[i] || done[i] || 0; report(); return; }
             done[i] += res.value.byteLength;
-            if (!sizes[i] && done[i] > 0) sizes[i] = 0;
             report();
             return pump();
           });
@@ -122,10 +94,10 @@
     }));
   }
 
-  /* ---------- المحرك ---------- */
-  async function makeDetector(mode, modelUrl) {
+  /* ---------- engine ---------- */
+  async function makeDetector(mode) {
     var opts = {
-      baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
+      baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
       runningMode: mode,
       scoreThreshold: 0.32,
       maxResults: MAX_BOXES
@@ -133,7 +105,7 @@
     try {
       return await S.mp.ObjectDetector.createFromOptions(S.fileset, opts);
     } catch (e) {
-      opts.baseOptions = { modelAssetPath: modelUrl, delegate: 'CPU' };
+      opts.baseOptions = { modelAssetPath: MODEL, delegate: 'CPU' };
       return await S.mp.ObjectDetector.createFromOptions(S.fileset, opts);
     }
   }
@@ -143,17 +115,14 @@
     if (S.enginePromise) return S.enginePromise;
 
     S.enginePromise = (async function () {
-      setProgress(0, 'بنزّل الموديل… أول مرة بس، حوالي ١٠ ميجا.');
-      await preload([MODEL_URL, MP_WASM + '/vision_wasm_internal.wasm'], function (frac) {
-        setProgress(frac * 100, 'بنزّل الموديل… ' + Math.round(frac * 100) + '%');
+      setProgress(0, 'Loading detector…');
+      await preload([MODEL, WASM_BIN], function (frac) {
+        setProgress(frac * 100, 'Loading detector… ' + Math.round(frac * 100) + '%');
       });
-
-      setProgress(null, 'بنجهز الموديل…');
-      S.mp = await import(MP_BUNDLE);
-      S.fileset = await S.mp.FilesetResolver.forVisionTasks(MP_WASM);
-
-      S.det = await makeDetector('VIDEO', MODEL_URL);
-
+      setProgress(null, 'Starting detector…');
+      S.mp = await import('./' + BUNDLE);
+      S.fileset = await S.mp.FilesetResolver.forVisionTasks(WASM_DIR);
+      S.det = await makeDetector('VIDEO');
       S.ready = true;
       note('');
       setProgress(null, '');
@@ -163,14 +132,14 @@
     S.enginePromise.catch(function (err) {
       S.enginePromise = null;
       setProgress(null, '');
-      showError('الموديل مفتحش. اتأكد إن فيه نت، وبعدها اضغط "حاول تاني".');
-      if (!el.stage.hidden) stageError('الموديل مفتحش. اتأكد من النت واضغط "حاول تاني".');
+      showError('The detector did not load. Check the connection and try again.');
+      if (!el.stage.hidden) stageError('The detector did not load. Try again.');
       console.error('engine', err);
     });
     return S.enginePromise;
   }
 
-  /* ---------- الكاميرا ---------- */
+  /* ---------- camera ---------- */
   function stopCamera() {
     if (S.stream) {
       S.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
@@ -182,18 +151,18 @@
   function cameraErrorMessage(err) {
     var name = (err && err.name) || '';
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
-      return 'المتصفح رفض إذن الكاميرا. اضغط على علامة القفل جنب اللينك فوق، اسمح بالكاميرا، وبعدها اضغط "حاول تاني".';
+      return 'Camera access was blocked. Allow it for this site in the browser settings, then try again.';
     }
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
-      return 'مفيش كاميرا متاحة على الجهاز ده. جرّب صورة من الجاليري.';
+      return 'No camera found on this device. Try a photo instead.';
     }
     if (name === 'NotReadableError' || name === 'TrackStartError') {
-      return 'الكاميرا مشغولة بتطبيق تاني. اقفل التطبيق التاني وجرّب تاني.';
+      return 'The camera is in use by another app. Close it and try again.';
     }
     if (err && err.message === 'insecure') {
-      return 'المتصفح مش بيسمح بالكاميرا غير على رابط https.';
+      return 'Browsers only allow the camera on a secure (https) page.';
     }
-    return 'الكاميرا مفتحتش. جرّب تاني، أو جرّب صورة من الجاليري.';
+    return 'The camera did not start. Try again, or use a photo.';
   }
 
   function startCamera() {
@@ -204,7 +173,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (el.btnStart) el.btnStart.disabled = false;
       var insecure = location.protocol !== 'https:' && location.hostname !== 'localhost';
-      showError(insecure ? 'المتصفح مش بيسمح بالكاميرا غير على رابط https.' : 'المتصفح ده مش بيدعم الكاميرا.');
+      showError(insecure ? 'Browsers only allow the camera on a secure (https) page.' : 'This browser has no camera support.');
       return Promise.resolve(false);
     }
 
@@ -244,7 +213,7 @@
     });
   }
 
-  /* ---------- صورة من الجاليري ---------- */
+  /* ---------- photo ---------- */
   function openPhoto(file) {
     if (!file) return;
     openPhotoSrc(URL.createObjectURL(file), true);
@@ -263,27 +232,27 @@
     el.photo.hidden = false;
     el.btnSwitch.hidden = true;
     el.btnBack.hidden = false;
-    el.count.textContent = 'بيدور…';
+    el.count.textContent = 'Scanning';
 
     el.photo.onerror = function () {
-      stageError('الصورة مفتحتش. جرّب صورة من الجاليري.');
+      stageError('That image did not load. Try another one.');
     };
     el.photo.onload = function () {
       if (revoke) URL.revokeObjectURL(src);
       initEngine().then(async function () {
-        if (!S.imgDet) S.imgDet = await makeDetector('IMAGE', MODEL_URL);
+        if (!S.imgDet) S.imgDet = await makeDetector('IMAGE');
         var res = S.imgDet.detect(el.photo);
         S.preds = normalize(res);
         updateHud();
         draw();
       }).catch(function () {
-        stageError('التعرف على الصورة ماأشتغلش. جرّب تاني.');
+        stageError('Detection failed on that image. Try again.');
       });
     };
     el.photo.src = src;
   }
 
-  /* ---------- اللوب ---------- */
+  /* ---------- loop ---------- */
   function loop(ts) {
     if (!S.running) return;
     requestAnimationFrame(loop);
@@ -302,7 +271,7 @@
       if (!c || c.score < MIN_SCORE) continue;
       var b = dets[i].boundingBox;
       out.push({
-        cls: c.categoryName || c.displayName || '?',
+        cls: c.categoryName || c.displayName || 'object',
         score: c.score,
         box: [b.originX, b.originY, b.width, b.height]
       });
@@ -319,16 +288,16 @@
       var inst = 1000 / Math.max(performance.now() - t0, 1);
       S.detFps = S.detFps ? (S.detFps * 0.75 + inst * 0.25) : inst;
       updateHud();
-    } catch (e) { /* إطار ضاع */ }
+    } catch (e) { /* dropped frame */ }
   }
 
   function updateHud() {
     var n = S.preds.length;
-    el.count.textContent = n ? (n + (n === 1 ? ' حاجة' : ' حاجات')) : 'بيدور…';
-    el.fps.textContent = S.detFps ? (Math.round(S.detFps) + '/ث') : '0';
+    el.count.textContent = n ? (n + (n === 1 ? ' object' : ' objects')) : 'Scanning';
+    if (S.mode === 'camera') el.fps.textContent = S.detFps ? (Math.round(S.detFps) + ' fps') : '';
   }
 
-  /* ---------- الرسم ---------- */
+  /* ---------- draw ---------- */
   function rr(ctx, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
     if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
@@ -364,7 +333,7 @@
     var oy = (H - mh * k) / 2;
     var mirror = isCam && S.facing === 'user';
 
-    ctx.lineJoin = 'round';
+    ctx.lineJoin = 'miter';
     ctx.textBaseline = 'middle';
 
     for (var i = 0; i < S.preds.length; i++) {
@@ -376,40 +345,34 @@
       var y = b[1] * k + oy;
       if (mirror) x = W - x - w;
 
-      var color = colorFor(p.cls);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = 'rgba(0,0,0,.45)';
-      ctx.shadowBlur = 6;
-      rr(ctx, x, y, w, h, Math.max(6, Math.min(14, w * 0.08)));
-      ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 1.75;
+      ctx.strokeRect(x, y, w, h);
 
-      var label = (AR[p.cls] || p.cls) + ' ' + Math.round(p.score * 100) + '%';
-      var fs = W < 420 ? 12 : 13;
-      ctx.font = '700 ' + fs + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Tahoma,Arial,sans-serif';
+      var label = p.cls + '  ' + Math.round(p.score * 100) + '%';
+      var fs = W < 420 ? 11 : 12;
+      ctx.font = '500 ' + fs + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
       var tw = ctx.measureText(label).width;
-      var padX = 7, chipH = fs + 11;
+      var padX = 6, chipH = fs + 10;
       var chipW = Math.min(tw + padX * 2, W - 8);
-      var cx = Math.max(4, Math.min(x, W - chipW - 4));
-      var cy = y - chipH - 6;
-      if (cy < 4) cy = Math.min(y + 6, H - chipH - 4);
+      var cx = Math.max(2, Math.min(x, W - chipW - 2));
+      var cy = y - chipH - 4;
+      if (cy < 2) cy = Math.min(y + 4, H - chipH - 2);
 
-      ctx.fillStyle = color;
-      rr(ctx, cx, cy, chipW, chipH, 6);
-      ctx.fill();
+      ctx.fillStyle = ACCENT;
+      ctx.fillRect(cx, cy, chipW, chipH);
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(cx + 2, cy, chipW - 4, chipH);
+      ctx.rect(cx + 1, cy, chipW - 2, chipH);
       ctx.clip();
-      ctx.fillStyle = '#08110b';
+      ctx.fillStyle = '#0a0a0b';
       ctx.fillText(label, cx + padX, cy + chipH / 2 + 0.5);
       ctx.restore();
     }
   }
 
-  /* ---------- الواجهة ---------- */
+  /* ---------- ui ---------- */
   function wire() {
     el.btnStart.addEventListener('click', function () { startCamera(); });
     el.btnRetry.addEventListener('click', function () { startCamera(); });
@@ -419,7 +382,7 @@
     });
     el.btnBack.addEventListener('click', function () { startCamera(); });
     el.btnPhoto.addEventListener('click', function () { el.file.click(); });
-    el.btnPhoto2.addEventListener('click', function () { el.file.click(); });
+    el.btnPhoto2.addEventListener('click', function () { openPhotoSrc('sample.jpg'); });
     el.btnPhotoIntro.addEventListener('click', function () { openPhotoSrc('sample.jpg'); });
     el.file.addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
