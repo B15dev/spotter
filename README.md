@@ -1,54 +1,48 @@
-# عين — كاميرا بتشوف
+# Spotter
 
-موقع بيفتح الكاميرا من الموبايل، وبيحط بوكس واسم على كل حاجة بيشوفها.
-كل الحساب بيحصل جوه المتصفح على الجهاز نفسه — مفيش سيرفر، ومفيش صورة بتطلع من الموبايل.
+Point a camera at something and it draws a box around it with its name. Runs entirely in the browser: no server, no account, no upload. Nothing leaves the device.
 
-## الملفات
+## Files
 
 ```
-index.html                        الصفحة
-styles.css                        الشكل
-app.js                            الكاميرا + الموديل + رسم البوكسات
+index.html                      page
+styles.css                      styles
+app.js                          camera, detector, overlay
+sample.jpg                      sample photo for the "Sample photo" button
+vendor/vision_bundle.mjs          MediaPipe Tasks Vision runtime
+vendor/vision_wasm_internal.js    wasm loader
+vendor/vision_wasm_internal.wasm  wasm binary
+vendor/efficientdet_lite0.tflite  detector model (EfficientDet-Lite0, int8)
 ```
 
-الموديل (EfficientDet-Lite0، 4.4 ميجا) بيتحمّل من سيرفرات MediaPipe الرسمية وقت الفتح، مش متخزّن في الريبو.
+Every request the page makes is same-origin. No CDN, no font host, no analytics, no third-party script or image. A Content-Security-Policy in `index.html` enforces it: with `connect-src 'self'` and `default-src 'self'`, anything off-origin is blocked by the browser itself.
 
-مفيش build ولا npm. الملفات دي هي الموقع زي ما هو.
+Once the page has loaded, the camera and detection path makes no network request at all.
 
-## تشغيل محلي
+## First load
 
-الكاميرا في المتصفح محتاجة https (أو localhost). أسهل طريقة:
+About 7 MB compressed over the wire (13 MB of wasm and 4.4 MB of model, both gzipped by the host). The browser caches all of it, so the second visit is instant and works offline.
+
+## Run it locally
+
+The camera needs https or localhost:
 
 ```bash
 python3 -m http.server 8000
-# افتح http://localhost:8000
+# open http://localhost:8000
 ```
 
-## النشر
+## Deploy
 
-الموقع static، فأي مكان بيقدّم ملفات بيفتح من غير سيرفر:
+Static files, no build step. Any host that serves files over https works: GitHub Pages, Netlify, Vercel, an S3 bucket, nginx.
 
-- **Netlify**: ارمي الفولدر على app.netlify.com/drop، هيطلع لينك https فورًا.
-- **Vercel**: `vercel` في الفولدر، أو import للريبو.
-- **GitHub Pages**: Settings → Pages → Source: Deploy from a branch → main / (root).
+## Tuning
 
-لازم https، وإلا المتصفح مش هيسيب الكاميرا تشتغل.
+- `MIN_SCORE` in `app.js` — detection confidence floor (0.40). Lower it for more boxes.
+- `DETECT_EVERY_MS` — minimum gap between inferences (70 ms).
+- `ACCENT` in `app.js` and `--accent` in `styles.css` — the one accent colour.
+- Swap `vendor/efficientdet_lite0.tflite` for another MediaPipe object-detection model if you want a different trade of speed and accuracy.
 
-## تعديلات سريعة
+## Model
 
-- **الاسم**: في `index.html`، الوسم `<h1>` والعنوان `<title>`.
-- **اللون**: `--accent` في أول `styles.css`.
-- **حساسية الكشف**: `MIN_SCORE` في `app.js` (0.40 دلوقتي — قلّلها لو عايز بوكسات أكتر).
-- **أسماء عربي**: `AR` في `app.js`.
-
-## الموديل
-
-EfficientDet-Lite0 (int8) من MediaPipe، متدرّب على 80 نوع من COCO:
-شخص، عربية، موبايل، كوباية، لابتوب، كرسي… إلخ.
-بيشتغل بـ MediaPipe Tasks Vision، والـ wasm بيتحمّل من jsDelivr.
-
-## ملاحظات
-
-- أول فتحة بتحمّل حوالي ١٠ ميجا (الموديل + محرك التشغيل). بعدها المتصفح بيكاشها.
-- على الموبايل: زر تبديل الكاميرا الأمامية/الخلفية، وزر صورة من الجاليري لو الكاميرا مش متاحة.
-- iOS Safari 15+ و Android Chrome حديثين.
+EfficientDet-Lite0 (int8), trained on the 80 COCO classes: person, car, phone, cup, laptop, chair and so on. Inference runs on the device through MediaPipe Tasks Vision, using WebGL where available and falling back to CPU.
