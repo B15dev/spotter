@@ -14,7 +14,7 @@
   var MAX_BOXES = 24;
   var DETECT_EVERY_MS = 55;
   var FACE_EVERY_MS = 110;
-  var PROC_W = 480;          // inference runs on a downscaled frame
+  var PROC_W = 384;          // inference runs on a downscaled frame
   var TRACK_TTL = 700;       // a box survives this long after its last detection
   var ACCENT = '#e3b341';
 
@@ -294,7 +294,7 @@
     var w = PROC_W, h = Math.round(PROC_W * vh / vw);
     if (!S.proc) {
       S.proc = document.createElement('canvas');
-      S.procCtx = S.proc.getContext('2d', { willReadFrequently: true });
+      S.procCtx = S.proc.getContext('2d');
     }
     if (S.proc.width !== w || S.proc.height !== h) { S.proc.width = w; S.proc.height = h; }
     S.procCtx.drawImage(el.cam, 0, 0, w, h);
@@ -347,8 +347,10 @@
         runFace(frame, stamp, ts);
       }
 
-      var inst = 1000 / Math.max(performance.now() - t0, 1);
+      var took = performance.now() - t0;
+      var inst = 1000 / Math.max(took, 1);
       S.detFps = S.detFps ? (S.detFps * 0.8 + inst * 0.2) : inst;
+      window.__spotter = { detMs: Math.round(took), fps: Math.round(S.detFps), tracks: S.tracks.length, face: !!S.face, zoom: +S.zs.toFixed(2), procW: PROC_W };
       updateHud();
     } catch (e) { /* dropped frame */ }
   }
@@ -429,7 +431,7 @@
         tr.score = p.score;
         tr.seen = ts;
         tr.hits++;
-        if (!tr.attr || tr.hits % 6 === 0) tr.attr = attributes(p.box, frame.canvas, frame.canvas.width, frame.canvas.height, frame.sx, frame.sy);
+        if (!tr.attr) tr.attr = attributes(p.box, frame.canvas, frame.canvas.width, frame.canvas.height, frame.sx, frame.sy);
       } else {
         S.tracks.push({
           id: Math.random(), cls: p.cls, score: p.score,
@@ -440,6 +442,14 @@
     }
 
     S.tracks = S.tracks.filter(function (t) { return ts - t.seen < TRACK_TTL; });
+
+    // colour/shape readback is expensive: one track per 400ms, round-robin
+    if (ts - (S.lastAttr || 0) > 400 && S.tracks.length) {
+      S.attrIdx = ((S.attrIdx || 0) + 1) % S.tracks.length;
+      var a = S.tracks[S.attrIdx];
+      a.attr = attributes(a.target, frame.canvas, frame.canvas.width, frame.canvas.height, frame.sx, frame.sy);
+      S.lastAttr = ts;
+    }
   }
 
   function advanceTracks(ts) {
