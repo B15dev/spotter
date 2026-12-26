@@ -479,7 +479,10 @@
       var h = Math.max(1, Math.round(box[3] / (sy || 1)));
       w = Math.min(w, cw - x); h = Math.min(h, ch - y);
       if (w < 2 || h < 2) return '';
-      var d = ctx.getImageData(x, y, w, h).data;
+      var ix = Math.round(w * 0.22), iy = Math.round(h * 0.22);
+      var iw2 = Math.max(1, Math.round(w * 0.56)), ih2 = Math.max(1, Math.round(h * 0.56));
+      var d = ctx.getImageData(x + ix, y + iy, iw2, ih2).data;
+      w = iw2; h = ih2;
       var r = 0, g = 0, b = 0, n = 0;
       var stepX = Math.max(1, Math.floor(w / 6)), stepY = Math.max(1, Math.floor(h / 6));
       for (var yy = 0; yy < h; yy += stepY) {
@@ -651,8 +654,8 @@
       ctx.fillText(label, cx + padX, cy + chipH / 2 + 0.5);
       ctx.restore();
 
-      if (t.attr && r[2] > 110 && r[3] > 70) {
-        ctx.font = '400 10px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+      if (t.attr && r[2] > 64 && r[3] > 42) {
+        ctx.font = '400 9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
         var aw = ctx.measureText(t.attr).width + 10;
         var ay = cy + chipH + 3;
         ctx.fillStyle = 'rgba(10,10,11,.72)';
