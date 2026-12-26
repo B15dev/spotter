@@ -2,6 +2,9 @@ name: Vendor runtime and models
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/vendor.yml'
 
 permissions:
   contents: write
@@ -26,6 +29,9 @@ jobs:
           set -e
           git config user.name "spotter"
           git config user.email "actions@users.noreply.github.com"
+          if [ -f blaze_face_short_range.tflite ]; then
+            git rm -q blaze_face_short_range.tflite
+          fi
           git add -A vendor
           git diff --cached --quiet || git commit -m "Vendor detector and face models"
           git push
